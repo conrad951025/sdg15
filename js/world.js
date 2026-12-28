@@ -88,10 +88,13 @@
     el('ellipse', { rx: 22 * s, ry: 6 * s, fill: '#6b4a2b' }, item(w3.left, x, y, 'soil'));
     shape(item(w3.left, x, y, 'grow', s), PINE);
   });
+  const fields = [];
   for (let row = 0; row < 4; row++) {
     const y = 270 + row * 70;
-    el('path', { d: `M660 ${y} H1000`, stroke: '#8a6a3f', 'stroke-width': 14, 'stroke-linecap': 'round' }, w3.right);
-    for (let i = 0; i < 6; i++) shape(item(w3.right, 675 + i * 54, y, 'crop', 0.7 + row * 0.15), '<path d="M0 0 V-24" stroke="#3f7a2a" stroke-width="5"/><ellipse cx="-9" cy="-24" rx="11" ry="6" fill="#8fd04f" transform="rotate(30 -9 -24)"/><ellipse cx="9" cy="-28" rx="11" ry="6" fill="#8fd04f" transform="rotate(-30 9 -28)"/>');
+    const soil = el('path', { stroke: '#8a6a3f', 'stroke-width': 14, 'stroke-linecap': 'round' }, w3.right);
+    const plants = [];
+    for (let i = 0; i < 6; i++) plants.push(shape(item(w3.right, 675 + i * 54, y, 'crop', 0.7 + row * 0.15), '<path d="M0 0 V-24" stroke="#3f7a2a" stroke-width="5"/><ellipse cx="-9" cy="-24" rx="11" ry="6" fill="#8fd04f" transform="rotate(30 -9 -24)"/><ellipse cx="9" cy="-28" rx="11" ry="6" fill="#8fd04f" transform="rotate(-30 9 -28)"/>').parentNode);
+    fields.push({ y, soil, plants, scale: 0.7 + row * 0.15 });
   }
   shape(item(el('g', { id: 'slowSpot' }, w3.onRoad), 0, 0, 'slow'), '<path d="M0 0 V-50" stroke="#5d564a" stroke-width="8"/><path d="M0 -112 L40 -44 H-40Z" fill="#ffd33d" stroke="#222" stroke-width="5" stroke-linejoin="round"/><text y="-56" text-anchor="middle" font-size="24" font-weight="700">慢</text>');
   const car3 = el('g', {}, w3.onRoad); car3.innerHTML = CAR.replace('#c0442e', '#2f7d9a');
@@ -118,6 +121,27 @@
   }
   beside(w3, document.getElementById('slowSpot'), .55, -1, 40, 112);
 
+  // 農田每一排都從山路右側路緣外才開始，任何螢幕寬度都不會種到馬路上
+  function plantFields(m) {
+    const scale = m ? 0.62 : 1, dx = m ? -108 : 0, dy = m ? 170 : 0;  // 右側群組的縮放與位移
+    const end = m ? 955 : 985;
+    fields.forEach(f => {
+      let edge = 0;  // 這一排高度範圍內，山路最右邊到哪裡
+      for (let u = 0; u <= 1; u += 0.01) {
+        const q = w3.guide.getPointAtLength(u * w3.len);
+        const x = (m ? 250 : 500) + q.x + 8 + u * 72 + 7;
+        const y = m ? 65 + q.y * 1.15 : q.y;
+        const rowY = dy + f.y * scale;
+        if (y >= rowY - 45 * f.scale * scale && y <= rowY + 10) edge = Math.max(edge, x);
+      }
+      const start = Math.max(660, (edge + 14 - dx) / scale);
+      f.soil.setAttribute('d', `M${start} ${f.y} H${end + 12}`);
+      const gap = (end - start - 20) / (f.plants.length - 1);
+      f.plants.forEach((node, i) => node.setAttribute('transform',
+        `translate(${start + 12 + i * gap} ${f.y}) scale(${f.scale * Math.min(1, gap / 40)})`));
+    });
+  }
+
   const narrow = window.matchMedia('(max-width: 700px)');
   function layout() {
     const m = narrow.matches;
@@ -136,8 +160,9 @@
       w.road.setAttribute('transform', m ? 'translate(250 65) scale(1 1.15)' : 'translate(500 0)');
       w.onRoad.setAttribute('transform', w.road.getAttribute('transform'));
       w.left.setAttribute('transform', m ? 'translate(-6 230) scale(.62)' : '');
-      w.right.setAttribute('transform', m ? 'translate(-108 230) scale(.62)' : '');
+      w.right.setAttribute('transform', m ? `translate(-108 ${w === w3 ? 170 : 230}) scale(.62)` : '');
     });
+    plantFields(m);
     const spots = m
       ? { s2a: [122, 55], s2b: [378, 55], s2c: [250, 124], s3a: [122, 60], s3b: [378, 60], s3c: [122, 145], s3d: [378, 145] }
       : { s2a: [150, 70], s2b: [770, 75], s2c: [405, 70], s3a: [130, 70], s3b: [850, 160], s3c: [375, 70], s3d: [670, 70] };
